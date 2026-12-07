@@ -78,15 +78,23 @@ python scripts/format_gongwen.py examples/sample_input.docx examples/sample_outp
 python scripts/format_gongwen.py examples/sample_upward.docx examples/sample_upward_out.docx
 ```
 
+## 效果预览
+
+- 通知（下行文）：[sample_output.pdf](examples/sample_output.pdf)
+- 请示（上行文，带份号、密级、紧急程度、发文字号与签发人）：[sample_upward_out.pdf](examples/sample_upward_out.pdf)
+
+在 GitHub 上直接点开 PDF 即可预览；下载后用 WPS / Word 打开也可查看。
+
 ## 目录结构
 
 ```
 gongwen-format/
 ├── SKILL.md                  # DSH 技能说明（触发条件、流程）
 ├── README.md
+├── LICENSE                   # MIT
 ├── scripts/format_gongwen.py # 排版脚本
 ├── references/format-spec.md # 排版规范底稿
-└── examples/                 # 示例文稿
+└── examples/                 # 示例文稿与效果 PDF
 ```
 
 ## 限制
@@ -95,3 +103,7 @@ gongwen-format/
 - 不生成红头（已排好的红头保留原样；纯文字机关名称会自动排成红色小标宋）。
 - 版记（抄送、印发机关、印发日期）保持原样。
 - 标题过长自动换行时可能把“通知”“请示”等词拆到两行，需要人工微调标题。
+
+## 许可证
+
+[MIT](LICENSE)
