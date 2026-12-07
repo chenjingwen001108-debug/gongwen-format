@@ -1,0 +1,15 @@
+# 运行产物
+output/
+*.pdf
+*.png
+*.jpg
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+.pylibs/
+
+# 系统
+Thumbs.db
+.DS_Store

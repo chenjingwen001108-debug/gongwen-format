@@ -1,0 +1,97 @@
+# gongwen-format · 党政机关公文排版
+
+把 Word（`.docx`）文稿一键排成党政机关公文格式：自动识别标题、主送机关、各级标题、附件说明、发文机关署名、成文日期，按《党政机关公文格式》常用标准重排字体、字号、行距、页边距和页码。
+
+本项目既是 **DeepSeek Harness（DSH）技能包**，也可以脱离 DSH 单独当命令行工具使用。
+
+## 功能
+
+- 自动识别：
+  - 标题（二号方正小标宋 / 无字体时宋体加粗，居中）
+  - 副标题（标题下居中短句，楷体三号居中）
+  - 主送机关（顶格）
+  - 一级标题 `一、`（黑体三号）
+  - 二级标题 `（一）`（楷体三号）
+  - 三级标题 `1.`、四级标题 `（1）`（仿宋三号）
+  - 附件说明、发文机关署名、成文日期
+  - 可选版头：份号、密级、紧急程度、签发人、发文字号（上行文自动把发文字号与签发人合并为一行）
+  - 段落样式为 `Heading 1/2/3` 的标题（即使没有编号前缀）
+- 版式：
+  - A4，页边距 上 3.7 / 下 3.5 / 左 2.8 / 右 2.6 cm
+  - 正文三号仿宋、固定行距 28 磅、首行缩进 2 字
+  - 标题固定行距 35 磅
+  - 每页 22 行、每行 28 字
+  - 页码“－1－”：宋体四号，单页居右、双页居左（奇偶页不同）
+- 文字颜色统一为黑色；表格保留原有底色与文字颜色，避免深底色表格黑字看不清。
+
+## 安装（DSH）
+
+把整个目录复制到 DSH 的技能目录：
+
+```powershell
+Copy-Item . "$env:USERPROFILE\.dsh\skills\gongwen-format" -Recurse -Force
+```
+
+重启或新开会话后，`gongwen-format` 技能即可用。上传 Word 后说一句“按公文格式排版”即可触发。
+
+## 命令行用法
+
+```powershell
+python scripts/format_gongwen.py 输入.docx 输出.docx
+```
+
+可选参数：
+
+| 参数 | 说明 |
+| --- | --- |
+| `--strict-fonts` | 严格写入规范字体名（方正小标宋简体、仿宋_GB2312、楷体_GB2312），不做本机替换 |
+| `--title-font 字体名` | 覆盖标题字体 |
+| `--json 报告.json` | 输出排版报告 |
+
+依赖：Python 3.10+、`python-docx`（`pip install python-docx`）。
+
+## 字体说明
+
+规范字体（方正小标宋简体、仿宋_GB2312、楷体_GB2312）多数电脑未安装。脚本会检测本机字体并自动替换为等效字体：
+
+| 规范字体 | 缺失时替换为 |
+| --- | --- |
+| 方正小标宋简体 | 宋体（加粗） |
+| 仿宋_GB2312 | 仿宋 |
+| 楷体_GB2312 | 楷体 |
+
+需要与上级机关完全一致时：安装规范字体后加 `--strict-fonts` 重新生成。
+
+## 示例
+
+`examples/` 下有两份示例：
+
+- `sample_input.docx`：未排版的《通知》
+- `sample_upward.docx`：未排版的带版头《请示》
+- `sample_output.docx` / `sample_upward_out.docx`：排版后的效果
+
+重新生成示例：
+
+```powershell
+python examples/make_examples.py
+python scripts/format_gongwen.py examples/sample_input.docx examples/sample_output.docx
+python scripts/format_gongwen.py examples/sample_upward.docx examples/sample_upward_out.docx
+```
+
+## 目录结构
+
+```
+gongwen-format/
+├── SKILL.md                  # DSH 技能说明（触发条件、流程）
+├── README.md
+├── scripts/format_gongwen.py # 排版脚本
+├── references/format-spec.md # 排版规范底稿
+└── examples/                 # 示例文稿
+```
+
+## 限制
+
+- 仅支持 `.docx`；`.doc` 请先另存为 `.docx`。
+- 不生成红头（已排好的红头保留原样；纯文字机关名称会自动排成红色小标宋）。
+- 版记（抄送、印发机关、印发日期）保持原样。
+- 标题过长自动换行时可能把“通知”“请示”等词拆到两行，需要人工微调标题。
