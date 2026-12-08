@@ -1,5 +1,8 @@
 # 杩愯浜х墿
 output/
+dist/
+build/
+packaging/portable/
 .tmp/
 .pylibs/
 
@@ -11,7 +14,11 @@ output/
 __pycache__/
 *.pyc
 .venv/
+*.spec
 
 # 绯荤粺
 Thumbs.db
 .DS_Store
+
+# 排版输出
+*_公文格式.docx

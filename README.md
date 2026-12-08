@@ -24,6 +24,19 @@
   - 页码“－1－”：宋体四号，单页居右、双页居左（奇偶页不同）
 - 文字颜色统一为黑色；表格保留原有底色与文字颜色，避免深底色表格黑字看不清。
 
+## 下载使用（推荐）
+
+在 [Releases](https://github.com/chenjingwen001108-debug/gongwen-format/releases) 页面下载：
+
+| 版本 | 适合谁 | 说明 |
+| --- | --- | --- |
+| `gongwen-format.exe` | 不想装 Python | 双击运行，选 Word 文件即可自动排版（约 16 MB） |
+| `gongwen-format-portable.zip` | 不想装 Python，且 exe 被拦 | 解压后双击 `启动公文排版.bat`，自带 Python（约 22 MB） |
+| 源码 + `install.ps1` | 已装 Python / 用 DSH | 一键装到 DSH 技能目录 |
+
+> exe 未做代码签名。若 Windows 11 的“智能应用控制（Smart App Control）”或单位电脑的 WDAC/AppLocker 提示
+> “已被应用控制策略阻止”，这是系统安全策略、不是病毒；请改用便携版，它由官方签名的 Python 启动，不受该限制。
+
 ## 安装（DSH）
 
 把整个目录复制到 DSH 的技能目录：
@@ -110,8 +123,11 @@ gongwen-format/
 ├── README.md
 ├── LICENSE                   # MIT
 ├── install.ps1               # Windows 一键安装脚本
+├── gongwen_gui.py            # 图形界面（双击选文件）
 ├── scripts/format_gongwen.py # 排版脚本
 ├── references/format-spec.md # 排版规范底稿
+├── assets/                   # 图标
+├── packaging/                # 打包说明（exe / 便携版）
 └── examples/                 # 示例文稿与效果 PDF
 ```
 
