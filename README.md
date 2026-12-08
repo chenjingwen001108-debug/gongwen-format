@@ -34,6 +34,23 @@ Copy-Item . "$env:USERPROFILE\.dsh\skills\gongwen-format" -Recurse -Force
 
 重启或新开会话后，`gongwen-format` 技能即可用。上传 Word 后说一句“按公文格式排版”即可触发。
 
+### 一键安装（Windows，推荐）
+
+1. 在仓库页面点 **Code → Download ZIP**，解压；
+2. 右键 `install.ps1` → **使用 PowerShell 运行**（或执行）：
+
+   ```powershell
+   powershell -ExecutionPolicy Bypass -File .\install.ps1
+   ```
+
+3. 脚本会自动完成：检测 Python（3.9+）→ 安装 `python-docx` → 复制到 `%USERPROFILE%\.dsh\skills\gongwen-format` → 跑一遍自检。
+
+> 如果提示“禁止运行脚本”，先在 PowerShell 执行一次
+> `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`，然后重试。
+> 如果电脑没装 Python，先装 https://www.python.org/downloads/ （勾选 Add Python to PATH），或安装 DeepSeek Harness（自带 Python）。
+
+安装完成后重启 DSH 或新开会话即可使用。
+
 ## 命令行用法
 
 ```powershell
@@ -92,6 +109,7 @@ gongwen-format/
 ├── SKILL.md                  # DSH 技能说明（触发条件、流程）
 ├── README.md
 ├── LICENSE                   # MIT
+├── install.ps1               # Windows 一键安装脚本
 ├── scripts/format_gongwen.py # 排版脚本
 ├── references/format-spec.md # 排版规范底稿
 └── examples/                 # 示例文稿与效果 PDF
