@@ -76,6 +76,7 @@ python scripts/format_gongwen.py 输入.docx 输出.docx
 | --- | --- |
 | `--strict-fonts` | 严格写入规范字体名（方正小标宋简体、仿宋_GB2312、楷体_GB2312），不做本机替换 |
 | `--title-font 字体名` | 覆盖标题字体 |
+| `--keep-header` | 保留原文档页眉（默认清空，公文不使用页眉） |
 | `--json 报告.json` | 输出排版报告 |
 
 依赖：Python 3.10+、`python-docx`（`pip install python-docx`）。

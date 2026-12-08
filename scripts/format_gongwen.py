@@ -222,7 +222,7 @@ def set_line(p, line_pt: float):
     pf.space_after = Pt(0)
 
 
-def set_indent(p, first=None, left=None, right=None):
+def set_indent(p, first=None, left=None, right=None, hanging=None):
     """按“字”设置缩进（1 字 = 三号 16pt = 320 twips）。None 表示清除该项。"""
     pPr = p._p.get_or_add_pPr()
     ind = pPr.find(qn("w:ind"))
@@ -233,6 +233,7 @@ def set_indent(p, first=None, left=None, right=None):
         ("w:firstLineChars", "w:firstLine", first),
         ("w:leftChars", "w:left", left),
         ("w:rightChars", "w:right", right),
+        ("w:hangingChars", "w:hanging", hanging),
     ):
         if value is None:
             for attr in (chars_attr, twips_attr):
@@ -241,10 +242,6 @@ def set_indent(p, first=None, left=None, right=None):
         else:
             ind.set(qn(chars_attr), str(int(value * 100)))
             ind.set(qn(twips_attr), str(int(value * CHAR_TWIPS)))
-    # 清掉可能残留的悬挂缩进
-    for attr in ("w:hangingChars", "w:hanging"):
-        if ind.get(qn(attr)) is not None:
-            del ind.attrib[qn(attr)]
 
 
 def set_alignment(p, align):
@@ -323,6 +320,18 @@ def style_heading_level(p) -> int | None:
     return int(m.group(2)) if m else None
 
 
+def is_list_para(p) -> bool:
+    """判断是否为项目符号/编号列表段落（样式名含 List，或直接带 numPr）。"""
+    try:
+        name = (p.style.name or "").lower()
+        if "list" in name:
+            return True
+    except Exception:
+        pass
+    pPr = p._p.pPr
+    return pPr is not None and pPr.find(qn("w:numPr")) is not None
+
+
 def remove_paragraph(p):
     el = p._p
     if el.getparent() is not None:
@@ -398,6 +407,24 @@ def add_page_field(paragraph, font, size):
     set_run_font(run, font, size, False, latin=font, char_twips=0)
 
 
+def clear_headers(doc):
+    """清空页眉（公文不使用页眉，只保留页码）。"""
+    for section in doc.sections:
+        for hdr in (section.header, section.even_page_header, section.first_page_header):
+            try:
+                hdr.is_linked_to_previous = False
+                ps = hdr.paragraphs
+                if not ps:
+                    hdr.add_paragraph()
+                    ps = hdr.paragraphs
+                for p in ps[1:]:
+                    p._p.getparent().remove(p._p)
+                for r in list(ps[0].runs):
+                    r._r.getparent().remove(r._r)
+            except Exception:
+                continue
+
+
 def add_page_numbers(doc, font):
     settings = doc.settings
     settings.odd_and_even_pages_header_footer = True
@@ -468,6 +495,13 @@ def format_paragraph(p, role, fonts, has_signer, merge_info=None):
     if role == "title":
         font, bold = fonts["title"]
         text = p.text.strip()
+        # 去掉标题样式自带的边框、编号等装饰，保持公文标题简洁
+        pPr = p._p.pPr
+        if pPr is not None:
+            for tag in ("w:pStyle", "w:pBdr", "w:numPr"):
+                el = pPr.find(qn(tag))
+                if el is not None:
+                    pPr.remove(el)
         clear_runs(p)
         add_run(p, text, font, SIZE_TITLE, bold)
         set_alignment(p, WD_ALIGN_PARAGRAPH.CENTER)
@@ -542,6 +576,13 @@ def format_paragraph(p, role, fonts, has_signer, merge_info=None):
         set_line(p, LINE_BODY)
         set_indent(p)
         return
+    if role == "list":
+        # 列表项：左空 3 字、悬挂 1 字，项目符号在 2 字处，换行后与正文对齐
+        style_body_run(p, fonts, "body")
+        set_alignment(p, WD_ALIGN_PARAGRAPH.JUSTIFY)
+        set_line(p, LINE_BODY)
+        set_indent(p, left=3, hanging=1)
+        return
     if role == "to":  # 主送机关
         style_body_run(p, fonts, "body")
         set_alignment(p, WD_ALIGN_PARAGRAPH.LEFT)
@@ -615,6 +656,11 @@ def analyze_structure(paras):
         if lvl:
             kinds[i] = f"h{lvl}"
 
+    # 项目符号/编号列表段落
+    for i in range(title_idx + 1, len(kinds)):
+        if kinds[i] == "body" and is_list_para(paras[i]):
+            kinds[i] = "list"
+
     # 副标题：标题后紧跟的居中短句（常见于产品介绍、方案类文稿）
     subtitle_idx = None
     for i in range(title_idx + 1, len(kinds)):
@@ -677,12 +723,14 @@ def analyze_structure(paras):
 # --------------------------------------------------------------------------
 # 主流程
 # --------------------------------------------------------------------------
-def convert(input_path: str, output_path: str, strict_fonts: bool, title_override):
+def convert(input_path: str, output_path: str, strict_fonts: bool, title_override, keep_header=False):
     doc = Document(input_path)
     fonts, substitutions = resolve_fonts(strict_fonts, title_override)
 
     # 1. 页面
     set_page_setup(doc)
+    if not keep_header:
+        clear_headers(doc)
 
     # 2. 基础样式
     normal = doc.styles["Normal"]
@@ -835,6 +883,7 @@ def main(argv=None):
     parser.add_argument("output", nargs="?", help="输出 .docx（默认：原名_公文格式.docx）")
     parser.add_argument("--strict-fonts", action="store_true", help="严格使用规范字体名，不做替换")
     parser.add_argument("--title-font", default=None, help="覆盖标题字体名")
+    parser.add_argument("--keep-header", action="store_true", help="保留原文档页眉（默认清空）")
     parser.add_argument("--json", default=None, help="将排版报告写入 JSON 文件")
     args = parser.parse_args(argv)
 
@@ -854,7 +903,7 @@ def main(argv=None):
         sys.stderr.write("输出文件不能覆盖输入文件。\n")
         return 2
 
-    report = convert(inp, out, args.strict_fonts, args.title_font)
+    report = convert(inp, out, args.strict_fonts, args.title_font, keep_header=args.keep_header)
 
     print("公文排版完成：", report["output"])
     if report.get("warning"):

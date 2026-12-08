@@ -22,3 +22,6 @@ Thumbs.db
 
 # 排版输出
 *_公文格式.docx
+
+# 本地 PDF 渲染库
+.renderlibs/
