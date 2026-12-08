@@ -3,7 +3,7 @@
     gongwen-format 一键安装脚本（Windows）
 
 .DESCRIPTION
-    自动检测 Python、安装 python-docx、把“党政机关公文排版”技能复制到
+    自动检测 Python、安装 python-docx、把“公文排版”技能复制到
     DSH 技能目录，并跑一次自检。可以在解压后的仓库目录里直接运行，
     也可以单独运行本脚本（会自动从 GitHub 下载仓库）。
 

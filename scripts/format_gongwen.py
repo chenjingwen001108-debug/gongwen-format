@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""党政机关公文排版器（按《党政机关公文格式》全国统一标准）。
+"""公文排版器（按《公文格式》全国统一标准）。
 
 用法：
     python format_gongwen.py 输入.docx [输出.docx] [--strict-fonts] [--title-font 字体]
@@ -830,7 +830,7 @@ def convert(input_path: str, output_path: str, strict_fonts: bool, title_overrid
 
 
 def main(argv=None):
-    parser = argparse.ArgumentParser(description="党政机关公文格式排版")
+    parser = argparse.ArgumentParser(description="公文格式排版")
     parser.add_argument("input", help="输入 .docx 文件")
     parser.add_argument("output", nargs="?", help="输出 .docx（默认：原名_公文格式.docx）")
     parser.add_argument("--strict-fonts", action="store_true", help="严格使用规范字体名，不做替换")

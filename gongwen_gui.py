@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """公文排版工具（图形界面版）
 
-双击运行后选择 Word 文件，自动排成党政机关公文格式。
+双击运行后选择 Word 文件，自动排成公文格式。
 也支持命令行：gongwen-format.exe 输入.docx
 
 打包：见 packaging/build_exe.ps1
@@ -87,7 +87,7 @@ class App:
         except Exception:
             pass
 
-        title = tk.Label(root, text="党政机关公文排版", font=("Microsoft YaHei", 18, "bold"),
+        title = tk.Label(root, text="公文排版", font=("Microsoft YaHei", 18, "bold"),
                          bg="#f5f5f5", fg="#b21818")
         title.pack(pady=(24, 4))
 
