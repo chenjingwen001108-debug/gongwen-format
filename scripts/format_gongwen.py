@@ -603,8 +603,24 @@ def format_paragraph(p, role, fonts, has_signer, merge_info=None):
 
 
 def format_tables(doc, fonts, size_pt=12.0, line_pt=0.0):
-    """表格：默认小四号仿宋、单倍行距（比正文紧凑）；底色与文字颜色保留。"""
+    """表格：默认小四号仿宋、单倍行距（比正文紧凑）；底色与文字颜色保留。
+
+    同时设置：行内禁止跨页断行（cantSplit）、首行作为表头跨页重复（tblHeader）。
+    """
     for table in doc.tables:
+        rows = table.rows
+        if len(rows) > 1:
+            trPr = rows[0]._tr.get_or_add_trPr()
+            if trPr.find(qn("w:tblHeader")) is None:
+                el = OxmlElement("w:tblHeader")
+                trPr.insert_element_before(el, "w:tblCellSpacing", "w:jc", "w:hidden")
+        for row in rows:
+            trPr = row._tr.get_or_add_trPr()
+            if trPr.find(qn("w:cantSplit")) is None:
+                el = OxmlElement("w:cantSplit")
+                trPr.insert_element_before(
+                    el, "w:trHeight", "w:tblHeader", "w:tblCellSpacing", "w:jc", "w:hidden"
+                )
         for row in table.rows:
             for cell in row.cells:
                 for p in cell.paragraphs:
