@@ -77,6 +77,8 @@ python scripts/format_gongwen.py 输入.docx 输出.docx
 | `--strict-fonts` | 严格写入规范字体名（方正小标宋简体、仿宋_GB2312、楷体_GB2312），不做本机替换 |
 | `--title-font 字体名` | 覆盖标题字体 |
 | `--keep-header` | 保留原文档页眉（默认清空，公文不使用页眉） |
+| `--table-size 12` | 表格字号（磅），默认小四 12 |
+| `--table-line 0` | 表格行距（磅），默认 0 表示单倍行距 |
 | `--json 报告.json` | 输出排版报告 |
 
 依赖：Python 3.10+、`python-docx`（`pip install python-docx`）。

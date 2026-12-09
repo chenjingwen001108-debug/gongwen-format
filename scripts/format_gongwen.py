@@ -602,7 +602,8 @@ def format_paragraph(p, role, fonts, has_signer, merge_info=None):
     set_indent(p, first=2)
 
 
-def format_tables(doc, fonts):
+def format_tables(doc, fonts, size_pt=12.0, line_pt=0.0):
+    """表格：默认小四号仿宋、单倍行距（比正文紧凑）；底色与文字颜色保留。"""
     for table in doc.tables:
         for row in table.rows:
             for cell in row.cells:
@@ -611,8 +612,14 @@ def format_tables(doc, fonts):
                         if run._r.find(qn("w:drawing")) is not None:
                             continue
                         # 表格底色可能较深，保留原有文字颜色，避免黑字压深底看不清
-                        set_run_font(run, fonts["body"], SIZE_BODY, color=None)
-                    set_line(p, LINE_BODY)
+                        set_run_font(run, fonts["body"], Pt(size_pt), color=None)
+                    if line_pt:
+                        set_line(p, line_pt)
+                    else:
+                        pf = p.paragraph_format
+                        pf.line_spacing = 1.0
+                        pf.space_before = Pt(0)
+                        pf.space_after = Pt(0)
                     set_indent(p)
 
 
@@ -647,6 +654,30 @@ def analyze_structure(paras):
             break
     if title_idx is None:
         return None
+
+    # 多行标题：紧随标题、居中、无标点、不超过 30 字的短行并入标题
+    j = title_idx + 1
+    while j < len(kinds) and kinds[j] != "empty":
+        if (
+            kinds[j] == "body"
+            and len(texts[j]) <= 30
+            and not re.search(r"[，。；：！？、,.!?;:]", texts[j])
+            and not re.match(r"^[（(]", texts[j])
+            and paras[j].alignment == WD_ALIGN_PARAGRAPH.CENTER
+        ):
+            kinds[j] = "title"
+            j += 1
+            continue
+        break
+
+    # 标题下的括注（如“（汇报材料）”）按副标题处理
+    if (
+        j < len(kinds)
+        and kinds[j] == "body"
+        and re.fullmatch(r"[（(].{1,12}[）)]", texts[j])
+        and paras[j].alignment == WD_ALIGN_PARAGRAPH.CENTER
+    ):
+        kinds[j] = "subtitle"
 
     # 样式为 Heading 1/2/3 的段落，即使文字没有“一、”“（一）”前缀也按标题处理
     for i in range(title_idx + 1, len(kinds)):
@@ -723,7 +754,8 @@ def analyze_structure(paras):
 # --------------------------------------------------------------------------
 # 主流程
 # --------------------------------------------------------------------------
-def convert(input_path: str, output_path: str, strict_fonts: bool, title_override, keep_header=False):
+def convert(input_path: str, output_path: str, strict_fonts: bool, title_override,
+            keep_header=False, table_size=12.0, table_line=0.0):
     doc = Document(input_path)
     fonts, substitutions = resolve_fonts(strict_fonts, title_override)
 
@@ -744,7 +776,7 @@ def convert(input_path: str, output_path: str, strict_fonts: bool, title_overrid
     structure = analyze_structure(paras)
     if structure is None:
         # 没有可识别的段落正文（例如整篇内容都在表格里），仅处理页面、表格与页码
-        format_tables(doc, fonts)
+        format_tables(doc, fonts, table_size, table_line)
         add_page_numbers(doc, fonts["page"])
         doc.save(output_path)
         return {
@@ -850,7 +882,7 @@ def convert(input_path: str, output_path: str, strict_fonts: bool, title_overrid
         )
 
     # 5. 表格
-    format_tables(doc, fonts)
+    format_tables(doc, fonts, table_size, table_line)
 
     # 6. 页码
     add_page_numbers(doc, fonts["page"])
@@ -884,6 +916,8 @@ def main(argv=None):
     parser.add_argument("--strict-fonts", action="store_true", help="严格使用规范字体名，不做替换")
     parser.add_argument("--title-font", default=None, help="覆盖标题字体名")
     parser.add_argument("--keep-header", action="store_true", help="保留原文档页眉（默认清空）")
+    parser.add_argument("--table-size", type=float, default=12.0, help="表格字号（磅），默认 12（小四）")
+    parser.add_argument("--table-line", type=float, default=0.0, help="表格行距（磅），默认 0 表示单倍行距")
     parser.add_argument("--json", default=None, help="将排版报告写入 JSON 文件")
     args = parser.parse_args(argv)
 
@@ -903,7 +937,9 @@ def main(argv=None):
         sys.stderr.write("输出文件不能覆盖输入文件。\n")
         return 2
 
-    report = convert(inp, out, args.strict_fonts, args.title_font, keep_header=args.keep_header)
+    report = convert(inp, out, args.strict_fonts, args.title_font,
+                     keep_header=args.keep_header, table_size=args.table_size,
+                     table_line=args.table_line)
 
     print("公文排版完成：", report["output"])
     if report.get("warning"):
