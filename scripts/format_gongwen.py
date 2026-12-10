@@ -332,6 +332,22 @@ def is_list_para(p) -> bool:
     return pPr is not None and pPr.find(qn("w:numPr")) is not None
 
 
+def has_drawing(p) -> bool:
+    """段落里是否含图片/图形。"""
+    return (
+        p._p.find(".//" + qn("w:drawing")) is not None
+        or p._p.find(".//" + qn("w:pict")) is not None
+    )
+
+
+def is_subtitle_style(p) -> bool:
+    try:
+        name = (p.style.name or "").lower()
+    except Exception:
+        return False
+    return "subtitle" in name or "副标题" in name
+
+
 def remove_paragraph(p):
     el = p._p
     if el.getparent() is not None:
@@ -488,6 +504,26 @@ def format_paragraph(p, role, fonts, has_signer, merge_info=None):
         set_line(p, LINE_BODY)
         set_indent(p)
         return
+    if role == "image":
+        # 图片段落：居中、不压缩行距（固定行距会把图片裁掉）
+        set_alignment(p, WD_ALIGN_PARAGRAPH.CENTER)
+        set_indent(p)
+        pf = p.paragraph_format
+        pf.line_spacing = 1.0
+        pf.space_before = Pt(6)
+        pf.space_after = Pt(6)
+        return
+    if role == "caption":
+        # 图注：楷体小四、居中、单倍行距
+        for run in p.runs:
+            set_run_font(run, fonts["h2"], Pt(12), False)
+        set_alignment(p, WD_ALIGN_PARAGRAPH.CENTER)
+        set_indent(p)
+        pf = p.paragraph_format
+        pf.line_spacing = 1.0
+        pf.space_before = Pt(0)
+        pf.space_after = Pt(12)
+        return
     if role == "empty":
         set_line(p, LINE_BODY)
         set_indent(p)
@@ -576,6 +612,12 @@ def format_paragraph(p, role, fonts, has_signer, merge_info=None):
         set_line(p, LINE_BODY)
         set_indent(p)
         return
+    if role == "footer":
+        style_body_run(p, fonts, "body")
+        set_alignment(p, WD_ALIGN_PARAGRAPH.CENTER)
+        set_line(p, LINE_BODY)
+        set_indent(p)
+        return
     if role == "list":
         # 列表项：左空 3 字、悬挂 1 字，项目符号在 2 字处，换行后与正文对齐
         style_body_run(p, fonts, "body")
@@ -600,6 +642,20 @@ def format_paragraph(p, role, fonts, has_signer, merge_info=None):
     set_alignment(p, WD_ALIGN_PARAGRAPH.JUSTIFY)
     set_line(p, LINE_BODY)
     set_indent(p, first=2)
+
+
+def fit_images(doc, max_width_cm=15.4):
+    """把超出正文宽度的图片等比缩放到版心内，避免压到页边距。"""
+    max_w = Cm(max_width_cm)
+    for shape in doc.inline_shapes:
+        try:
+            w = int(shape.width)
+            if w > max_w:
+                ratio = max_w / w
+                shape.width = int(w * ratio)
+                shape.height = int(int(shape.height) * ratio)
+        except Exception:
+            continue
 
 
 def format_tables(doc, fonts, size_pt=12.0, line_pt=0.0):
@@ -647,7 +703,7 @@ def analyze_structure(paras):
     kinds = []
     for p, t in zip(paras, texts):
         if not t:
-            kinds.append("empty")
+            kinds.append("image" if has_drawing(p) else "empty")
         elif is_red_head(p):
             kinds.append("redhead")
         else:
@@ -674,6 +730,9 @@ def analyze_structure(paras):
     # 多行标题：紧随标题、居中、无标点、不超过 30 字的短行并入标题
     j = title_idx + 1
     while j < len(kinds) and kinds[j] != "empty":
+        if kinds[j] == "body" and is_subtitle_style(paras[j]):
+            kinds[j] = "subtitle"
+            break
         if (
             kinds[j] == "body"
             and len(texts[j]) <= 30
@@ -707,6 +766,22 @@ def analyze_structure(paras):
     for i in range(title_idx + 1, len(kinds)):
         if kinds[i] == "body" and is_list_para(paras[i]):
             kinds[i] = "list"
+
+    # 图片段落：居中、不压缩行距；其后的居中短句按图注处理
+    for i in range(title_idx + 1, len(kinds)):
+        if kinds[i] != "image":
+            continue
+        k = i + 1
+        while k < len(kinds) and kinds[k] == "empty":
+            k += 1
+        if (
+            k < len(kinds)
+            and kinds[k] == "body"
+            and len(texts[k]) <= 30
+            and paras[k].alignment == WD_ALIGN_PARAGRAPH.CENTER
+            and not re.search(r"[。；！？,.;!?]$", texts[k])
+        ):
+            kinds[k] = "caption"
 
     # 副标题：标题后紧跟的居中短句（常见于产品介绍、方案类文稿）
     subtitle_idx = None
@@ -764,6 +839,18 @@ def analyze_structure(paras):
             to_idx = i
         break
 
+    # 文末居中的联系信息行（如“平台地址：… 微信小程序：…”）保持居中
+    for i in range(len(kinds) - 1, title_idx, -1):
+        if kinds[i] == "empty":
+            continue
+        if (
+            kinds[i] == "body"
+            and paras[i].alignment == WD_ALIGN_PARAGRAPH.CENTER
+            and len(texts[i]) <= 80
+        ):
+            kinds[i] = "footer"
+        break
+
     return texts, kinds, title_idx, date_idx, attach_idx, sig_idxs, to_idx, subtitle_idx
 
 
@@ -793,6 +880,7 @@ def convert(input_path: str, output_path: str, strict_fonts: bool, title_overrid
     if structure is None:
         # 没有可识别的段落正文（例如整篇内容都在表格里），仅处理页面、表格与页码
         format_tables(doc, fonts, table_size, table_line)
+        fit_images(doc)
         add_page_numbers(doc, fonts["page"])
         doc.save(output_path)
         return {
@@ -897,8 +985,9 @@ def convert(input_path: str, output_path: str, strict_fonts: bool, title_overrid
             merge_info=merge_info,
         )
 
-    # 5. 表格
+    # 5. 表格与图片
     format_tables(doc, fonts, table_size, table_line)
+    fit_images(doc)
 
     # 6. 页码
     add_page_numbers(doc, fonts["page"])
