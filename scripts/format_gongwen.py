@@ -306,6 +306,17 @@ def add_run(p, text, font, size, bold=None, latin=FONT_LATIN, color=RGBColor(0, 
     return run
 
 
+def break_title(text: str, chars_per_line: int = 20) -> str:
+    """标题过长时，在“及/和/与/暨”等连接词处换行，避免把词拆到两行中间。"""
+    if len(text) <= chars_per_line:
+        return text
+    for conj in ("暨", "及", "和", "与"):
+        idx = text.rfind(conj)
+        if 12 <= idx <= chars_per_line and idx < len(text) - 4:
+            return text[:idx] + "\n" + text[idx:]
+    return text
+
+
 def style_heading_level(p) -> int | None:
     """按段落样式名识别标题级别（Heading 1/2/3 或 标题 1/2/3）。"""
     try:
@@ -530,7 +541,7 @@ def format_paragraph(p, role, fonts, has_signer, merge_info=None):
         return
     if role == "title":
         font, bold = fonts["title"]
-        text = p.text.strip()
+        text = break_title(p.text.strip())
         # 去掉标题样式自带的边框、编号等装饰，保持公文标题简洁
         pPr = p._p.pPr
         if pPr is not None:
@@ -611,6 +622,13 @@ def format_paragraph(p, role, fonts, has_signer, merge_info=None):
         set_alignment(p, WD_ALIGN_PARAGRAPH.CENTER)
         set_line(p, LINE_BODY)
         set_indent(p)
+        return
+    if role == "sig_block":
+        # 说明人/日期等带前缀署名块：右对齐，右空 4 字
+        style_body_run(p, fonts, "body")
+        set_alignment(p, WD_ALIGN_PARAGRAPH.RIGHT)
+        set_line(p, LINE_BODY)
+        set_indent(p, right=4)
         return
     if role == "footer":
         style_body_run(p, fonts, "body")
@@ -837,6 +855,18 @@ def analyze_structure(paras):
         t = texts[i]
         if kinds[i] == "body" and len(t) <= 80 and re.search(r"[：:]$", t):
             to_idx = i
+        break
+
+    # 带前缀的署名/日期（如“说明人：…”“日期：…”）：按右对齐署名块处理
+    for i in range(title_idx + 1, len(kinds) - 1):
+        if not re.match(r"^(说明人|申请人|承诺人|报告人|经办人|签字|署名)\s*[：:]", texts[i]):
+            continue
+        k = i + 1
+        while k < len(kinds) and kinds[k] == "empty":
+            k += 1
+        if k < len(kinds) and re.match(r"^日\s*期\s*[：:]\s*\d{4}\s*年", texts[k]):
+            kinds[i] = "sig_block"
+            kinds[k] = "sig_block"
         break
 
     # 文末居中的联系信息行（如“平台地址：… 微信小程序：…”）保持居中
