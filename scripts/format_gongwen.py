@@ -220,6 +220,13 @@ def set_line(p, line_pt: float):
     pf.line_spacing_rule = WD_LINE_SPACING.EXACTLY
     pf.space_before = Pt(0)
     pf.space_after = Pt(0)
+    # 关闭段落样式的“自动段前/段后间距”（Normal (Web) 等样式会带 beforeAutospacing）
+    pPr = p._p.pPr
+    if pPr is not None:
+        sp = pPr.find(qn("w:spacing"))
+        if sp is not None:
+            sp.set(qn("w:beforeAutospacing"), "0")
+            sp.set(qn("w:afterAutospacing"), "0")
 
 
 def set_indent(p, first=None, left=None, right=None, hanging=None):
@@ -623,6 +630,13 @@ def format_paragraph(p, role, fonts, has_signer, merge_info=None):
         set_line(p, LINE_BODY)
         set_indent(p)
         return
+    if role == "byline":
+        # 标题下的作者/时间行：仿宋三号居中
+        style_body_run(p, fonts, "body")
+        set_alignment(p, WD_ALIGN_PARAGRAPH.CENTER)
+        set_line(p, LINE_BODY)
+        set_indent(p)
+        return
     if role == "sig_block":
         # 说明人/日期等带前缀署名块：右对齐，右空 4 字
         style_body_run(p, fonts, "body")
@@ -856,6 +870,24 @@ def analyze_structure(paras):
         if kinds[i] == "body" and len(t) <= 80 and re.search(r"[：:]$", t):
             to_idx = i
         break
+
+    # 标题下的作者/时间行（如“陈婧雯”“工作时间：…”）居中
+    j = title_idx + 1
+    while j < len(kinds) and kinds[j] == "empty":
+        j += 1
+    if j < len(kinds) and kinds[j] == "body":
+        t = texts[j]
+        k = j + 1
+        while k < len(kinds) and kinds[k] == "empty":
+            k += 1
+        next_time = k < len(kinds) and bool(re.match(r"^(工作时间|时间|日期)\s*[：:]", texts[k]))
+        if (
+            (len(t) <= 15 and not re.search(r"[，。；：！？、,.!?;:]", t) and next_time)
+            or re.match(r"^(姓名|作者)\s*[：:]", t)
+        ):
+            kinds[j] = "byline"
+            if next_time:
+                kinds[k] = "byline"
 
     # 带前缀的署名/日期（如“说明人：…”“日期：…”）：按右对齐署名块处理
     for i in range(title_idx + 1, len(kinds) - 1):
