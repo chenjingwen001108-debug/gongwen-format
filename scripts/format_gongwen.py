@@ -765,6 +765,18 @@ def analyze_structure(paras):
         if kinds[j] == "body" and is_subtitle_style(paras[j]):
             kinds[j] = "subtitle"
             break
+        # 姓名行（2~4 个汉字）：若其后是正文段落，按作者/署名行处理，不并入标题
+        if (
+            kinds[j] == "body"
+            and re.fullmatch(r"[\u4e00-\u9fa5]{2,4}", texts[j])
+            and paras[j].alignment == WD_ALIGN_PARAGRAPH.CENTER
+        ):
+            k = j + 1
+            while k < len(kinds) and kinds[k] == "empty":
+                k += 1
+            if k < len(kinds) and kinds[k] == "body" and len(texts[k]) > 30:
+                kinds[j] = "byline"
+                break
         if (
             kinds[j] == "body"
             and len(texts[j]) <= 30
